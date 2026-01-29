@@ -1,0 +1,16 @@
+# DLT Configuration for Velib Data Platform
+# Filesystem destination configured for Minio (S3-compatible storage)
+
+[destination.filesystem]
+# Minio bucket for bronze layer (medallion architecture)
+bucket_url = "s3://velib-bronze-lake"
+
+[destination.filesystem.credentials]
+# Minio endpoint (S3-compatible)
+endpoint_url = "http://localhost:9000"
+# AWS region (required by S3 protocol, not used by Minio)
+region_name = "us-east-1"
+
+[runtime]
+# Log level for pipeline execution
+log_level = "INFO"

@@ -8,3 +8,10 @@ wheels/
 
 # Virtual environments
 .venv
+
+# DLT-related
+.dlt/secrets.toml
+.dlt/.sources
+.dlt/pipeline_state/
+*.duckdb
+*.duckdb.wal

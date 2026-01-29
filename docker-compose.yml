@@ -1,25 +1,4 @@
 services:
-  spark-iceberg:
-    image: tabulario/spark-iceberg
-    container_name: spark-iceberg
-    build: spark/
-    networks:
-      iceberg_net:
-    depends_on:
-      - iceberg-rest
-      - minio
-    volumes:
-      - ./warehouse:/home/iceberg/warehouse
-      - ./notebooks:/home/iceberg/notebooks/notebooks
-    environment:
-      - AWS_ACCESS_KEY_ID=admin
-      - AWS_SECRET_ACCESS_KEY=password
-      - AWS_REGION=us-east-1
-    ports:
-      - 8888:8888
-      - 8080:8080
-      - 10000:10000
-      - 10001:10001
   minio:
     image: "minio/minio:latest"
     ports:
@@ -28,13 +7,10 @@ services:
     environment:
       MINIO_ROOT_USER: admin
       MINIO_ROOT_PASSWORD: password
-      MINIO_DOMAIN: minio
     volumes:
       - "minio:/data/minio"
     networks:
       iceberg_net:
-        aliases:
-          - warehouse.minio
     command: 'minio server /data/minio --console-address ":8900"'
     healthcheck:
       test:
@@ -55,9 +31,40 @@ services:
       - AWS_ACCESS_KEY_ID=admin
       - AWS_SECRET_ACCESS_KEY=password
       - AWS_REGION=us-east-1
-      - CATALOG_WAREHOUSE=s3://warehouse/
+      - CATALOG_WAREHOUSE=s3://velib-bronze-lake/
       - CATALOG_IO__IMPL=org.apache.iceberg.aws.s3.S3FileIO
+      # Use minio service name for container-to-container communication
       - CATALOG_S3_ENDPOINT=http://minio:9000
+      # Force path-style access instead of virtual-hosted-style
+      - CATALOG_S3_PATH__STYLE__ACCESS=true
+
+  velib-ingestion:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: velib-ingestion
+    networks:
+      iceberg_net:
+    environment:
+      # AWS/S3 credentials for PyIceberg and boto3
+      - AWS_ACCESS_KEY_ID=admin
+      - AWS_SECRET_ACCESS_KEY=password
+      - AWS_REGION=us-east-1
+      # Force S3 endpoint for PyIceberg
+      - AWS_S3_ENDPOINT=http://minio:9000
+      # Disable SSL for local Minio
+      - AWS_S3_ALLOW_UNSAFE_RENAME=true
+    volumes:
+      # Override with Docker-specific configuration
+      - ./.dlt/secrets.docker.toml:/app/.dlt/secrets.toml:ro
+      - ./.dlt/config.docker.toml:/app/.dlt/config.toml:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+      iceberg-rest:
+        condition: service_started
+    # Uncomment to run pipeline on container start
+    # profiles: ["ingestion"]  # Use docker-compose --profile ingestion up to run
 
 networks:
   iceberg_net:
